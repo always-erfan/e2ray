@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Inter";
+  src: url("/Inter-Medium.ttf") format("truetype");
+  font-weight: 500 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-surface-3: var(--c-surface-3);
+  --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+  --color-text: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-primary-text: var(--c-primary-text);
+  --color-primary-soft: var(--c-primary-soft);
+  --color-on-primary: var(--c-on-primary);
+
+  --color-success: var(--c-success);
+  --color-success-soft: var(--c-success-soft);
+  --color-warning: var(--c-warning);
+  --color-warning-soft: var(--c-warning-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-danger-solid: var(--c-danger-solid);
+  --color-on-danger: var(--c-on-danger);
+
+  --color-focus: var(--c-focus);
+  --color-scrim: var(--c-scrim);
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #0b0f1a;
+  --c-surface: #111827;
+  --c-surface-2: #161f32;
+  --c-surface-3: #1d2942;
+  --c-border: #263149;
+  --c-border-strong: #3a4a6b;
+  --c-text: #f3f6fb;
+  --c-muted: #a3b0c7;
+  --c-faint: #7c8aa6;
+
+  --c-primary: #2563eb;
+  --c-primary-hover: #1d4ed8;
+  --c-primary-text: #8ab4ff;
+  --c-primary-soft: rgba(59, 130, 246, 0.16);
+  --c-on-primary: #ffffff;
+
+  --c-success: #34d399;
+  --c-success-soft: rgba(52, 211, 153, 0.13);
+  --c-warning: #fbbf24;
+  --c-warning-soft: rgba(251, 191, 36, 0.13);
+  --c-danger: #fca5a5;
+  --c-danger-soft: rgba(248, 113, 113, 0.14);
+  --c-danger-solid: #b91c1c;
+  --c-on-danger: #ffffff;
+
+  --c-focus: #93c5fd;
+  --c-scrim: rgba(3, 6, 14, 0.72);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #f2f5fa;
+  --c-surface: #ffffff;
+  --c-surface-2: #f5f8fc;
+  --c-surface-3: #e9eff7;
+  --c-border: #d4dce9;
+  --c-border-strong: #b3c0d4;
+  --c-text: #0f172a;
+  --c-muted: #4b5a72;
+  --c-faint: #5f6f87;
+
+  --c-primary: #1d4ed8;
+  --c-primary-hover: #1e40af;
+  --c-primary-text: #1d4ed8;
+  --c-primary-soft: rgba(37, 99, 235, 0.1);
+  --c-on-primary: #ffffff;
+
+  --c-success: #15803d;
+  --c-success-soft: rgba(21, 128, 61, 0.1);
+  --c-warning: #b45309;
+  --c-warning-soft: rgba(180, 83, 9, 0.1);
+  --c-danger: #b91c1c;
+  --c-danger-soft: rgba(185, 28, 28, 0.09);
+  --c-danger-solid: #b91c1c;
+  --c-on-danger: #ffffff;
+
+  --c-focus: #2563eb;
+  --c-scrim: rgba(15, 23, 42, 0.45);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background-color: var(--c-bg);
+    color: var(--c-text);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--c-primary);
+    color: #ffffff;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-border-strong) transparent;
+  }
+
+  .app-drag {
+    -webkit-app-region: drag;
+  }
+
+  .app-no-drag {
+    -webkit-app-region: no-drag;
+  }
+}
+
+@keyframes ping-soft {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  75%,
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.animate-ping-soft {
+  animation: ping-soft 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
