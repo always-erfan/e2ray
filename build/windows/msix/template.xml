@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="e2ray"
+        Arguments=""
+        InstallLocation="C:\Program Files\e2ray\e2ray">
+    </Installer>
+    <PackageInformation
+        PackageName="e2ray"
+        PackageDisplayName="e2ray"
+        PublisherName="CN=e2ray"
+        PublisherDisplayName="e2ray"
+        Version="0.1.0.0"
+        PackageDescription="Universal VPN desktop client">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="com.e2ray.app"
+                Description="Universal VPN desktop client"
+                DisplayName="e2ray"
+                ExecutableName="e2ray"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>e2ray</DisplayName>
+            <PublisherDisplayName>e2ray</PublisherDisplayName>
+            <Description>Universal VPN desktop client</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="e2ray.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>

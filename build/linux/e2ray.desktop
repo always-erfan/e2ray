@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=e2ray
+Comment=Universal VPN desktop client
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/e2ray %u
+Terminal=false
+Type=Application
+Icon=e2ray
+Categories=Utility;
+StartupWMClass=e2ray
+
+ 
