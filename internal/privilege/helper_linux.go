@@ -284,6 +284,12 @@ func (h *linuxHelper) configureDNSWhenReady(tunName string, dns []string) {
 		if iface, err := net.InterfaceByName(tunName); err == nil && iface.Flags&net.FlagUp != 0 {
 			// Give the engine a moment to finish interface configuration.
 			time.Sleep(400 * time.Millisecond)
+			h.mu.Lock()
+			stillRunning := h.cmd != nil
+			h.mu.Unlock()
+			if !stillRunning {
+				return
+			}
 			if err := h.applyDNS(tunName, dns); err != nil {
 				h.log("warn", "configure DNS: "+err.Error())
 			}
@@ -631,22 +637,22 @@ func (h *linuxHelper) cleanupNetwork() {
 		if st.Resolvectl {
 			_ = exec.Command("resolvectl", "revert", st.InterfaceDNS).Run()
 		} else if st.ResolvBackupPath != "" {
-			restoreResolv(st.ResolvBackupPath, resolvPath)
+			restoreResolv(st.ResolvBackupPath, resolvPath, os.FileMode(st.ResolvMode))
 		}
 	}
 	_ = os.Remove(resolvBackup)
 }
 
-func restoreResolv(backup, target string) {
+func restoreResolv(backup, target string, mode os.FileMode) {
 	data, err := os.ReadFile(backup)
 	if err != nil {
 		return
 	}
-	mode := os.FileMode(0o644)
-	if info, err := os.Stat(backup); err == nil {
-		mode = info.Mode().Perm()
+	if mode == 0 {
+		mode = 0o644
 	}
 	_ = os.WriteFile(target, data, mode)
+	_ = os.Chmod(target, mode)
 }
 
 // cleanupStaleNative removes firewall state and restores DNS after an
@@ -664,7 +670,7 @@ func cleanupStaleNative() {
 				if st.Resolvectl {
 					_ = exec.Command("resolvectl", "revert", st.InterfaceDNS).Run()
 				} else if st.ResolvBackupPath != "" {
-					restoreResolv(st.ResolvBackupPath, resolvPath)
+					restoreResolv(st.ResolvBackupPath, resolvPath, os.FileMode(st.ResolvMode))
 				}
 			}
 			if st.PID > 0 {

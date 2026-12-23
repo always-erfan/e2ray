@@ -176,3 +176,38 @@ func TestProtocolRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestRestoreResolvPreservesMode(t *testing.T) {
+	dir := t.TempDir()
+	backup := filepath.Join(dir, "resolv.conf.bak")
+	target := filepath.Join(dir, "resolv.conf")
+	if err := os.WriteFile(backup, []byte("nameserver 192.0.2.53\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("nameserver 1.1.1.1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	restoreResolv(backup, target, 0o640)
+	data, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "nameserver 192.0.2.53\n" {
+		t.Fatalf("restored content = %q", data)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o640 {
+		t.Fatalf("restored mode = %o, want 640", info.Mode().Perm())
+	}
+	restoreResolv(backup, target, 0)
+	info, err = os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("default restored mode = %o, want 644", info.Mode().Perm())
+	}
+}
