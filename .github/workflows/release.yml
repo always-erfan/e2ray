@@ -1,0 +1,228 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  linux-amd64:
+    name: Linux amd64 packages
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Install Wails CLI
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
+      - name: Fetch and verify bundled engines
+        run: go run ./scripts/fetch-engines -os linux -arch amd64
+
+      - name: Run Go tests and vet
+        run: |
+          go test -tags gtk3 ./...
+          go vet -tags gtk3 ./...
+
+      - name: Build versioned Linux binary
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          go build -tags "production,gtk3" -trimpath -buildvcs=false \
+            -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${GITHUB_SHA} -X main.date=$(LC_ALL=C date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -o bin/e2ray .
+          ./bin/e2ray --version
+
+      - name: Build Linux packages and portable archive
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          VERSION="${GITHUB_REF_NAME#v}"
+          export GIT_COMMITTER_NAME="e2ray"
+          export GIT_COMMITTER_EMAIL="noreply@users.noreply.github.com"
+          mkdir -p dist/linux-amd64
+
+          GOARCH=amd64 wails3 tool package -name e2ray -format deb \
+            -config ./build/linux/nfpm/nfpm.yaml -out ./bin
+          GOARCH=amd64 wails3 tool package -name e2ray -format rpm \
+            -config ./build/linux/nfpm/nfpm.yaml -out ./bin
+          GOARCH=amd64 wails3 tool package -name e2ray -format archlinux \
+            -config ./build/linux/nfpm/nfpm.yaml -out ./bin
+
+          cp bin/e2ray.deb "dist/linux-amd64/e2ray_${VERSION}_amd64.deb"
+          cp bin/e2ray.rpm "dist/linux-amd64/e2ray-${VERSION}-1.x86_64.rpm"
+          cp bin/e2ray.pkg.tar.zst "dist/linux-amd64/e2ray-${VERSION}-1-x86_64.pkg.tar.zst"
+
+          STAGE="build/portable/e2ray-${VERSION}-linux-amd64"
+          rm -rf build/portable
+          mkdir -p "${STAGE}/engines"
+          cp bin/e2ray "${STAGE}/"
+          cp LICENSE README.md "${STAGE}/"
+          cp -a engines/bin/linux-amd64/. "${STAGE}/engines/"
+          cp engines/manifest.json "${STAGE}/engines/manifest.json"
+          tar -C build/portable -czf "dist/linux-amd64/e2ray-${VERSION}-linux-amd64.tar.gz" \
+            "e2ray-${VERSION}-linux-amd64"
+
+          ls -lh dist/linux-amd64
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-amd64
+          path: dist/linux-amd64/*
+          if-no-files-found: error
+
+  windows-amd64:
+    name: Windows amd64 installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails CLI
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          $wailsBin = Join-Path (go env GOPATH) 'bin'
+          $wailsBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
+      - name: Fetch and verify bundled engines
+        run: go run ./scripts/fetch-engines -os windows -arch amd64
+
+      - name: Build versioned Windows binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          $env:Path = "$(Join-Path (go env GOPATH) 'bin');$env:Path"
+          wails3 generate syso -arch amd64 -icon build/windows/icon.ico `
+            -manifest build/windows/wails.exe.manifest -info build/windows/info.json `
+            -out wails_windows_amd64.syso
+          $ldflags = "-s -w -H windowsgui -X main.version=$version -X main.commit=$env:GITHUB_SHA -X main.date=$date"
+          go build -tags production -trimpath -buildvcs=false -ldflags "$ldflags" -o bin/e2ray.exe .
+          Remove-Item -Force wails_windows_amd64.syso
+
+      - name: Create portable zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $stage = "build/portable/e2ray-$version-windows-amd64"
+          if (Test-Path build/portable) { Remove-Item -Recurse -Force build/portable }
+          New-Item -ItemType Directory -Force -Path "$stage/engines" | Out-Null
+          New-Item -ItemType Directory -Force -Path dist/windows-amd64 | Out-Null
+          Copy-Item bin/e2ray.exe "$stage/e2ray.exe"
+          Copy-Item LICENSE "$stage/LICENSE"
+          Copy-Item README.md "$stage/README.md"
+          Copy-Item engines/bin/windows-amd64/* "$stage/engines/"
+          Copy-Item engines/manifest.json "$stage/engines/manifest.json"
+          Compress-Archive -Path "$stage/*" `
+            -DestinationPath "dist/windows-amd64/e2ray-$version-windows-amd64.zip" -Force
+
+      - name: Build NSIS installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            $nsis = 'C:\Program Files (x86)\NSIS'
+            if (Test-Path $nsis) { $env:Path = "$nsis;$env:Path" }
+          }
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $env:Path = "$(Join-Path (go env GOPATH) 'bin');$env:Path"
+          wails3 generate webview2bootstrapper -dir build/windows/nsis
+          Push-Location build/windows/nsis
+          try {
+            makensis "-DINFO_PRODUCTVERSION=$version" `
+              "-DARG_WAILS_AMD64_BINARY=$env:GITHUB_WORKSPACE\bin\e2ray.exe" project.nsi
+          } finally {
+            Pop-Location
+          }
+          Copy-Item bin/e2ray-amd64-installer.exe `
+            "dist/windows-amd64/e2ray-$version-windows-amd64-setup.exe"
+          Get-ChildItem dist/windows-amd64
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-amd64
+          path: dist/windows-amd64/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs:
+      - linux-amd64
+      - windows-amd64
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* \
+            --title "e2ray ${{ github.ref_name }}" \
+            --generate-notes \
+            --verify-tag
