@@ -28,6 +28,9 @@ function vaultTone(mode: string): "success" | "warning" | "neutral" {
 export function AboutCard(props: AboutCardProps) {
   return (
     <Card className="p-5">
+      <div className="mb-4 flex justify-center rounded-xl bg-white p-3 ring-1 ring-border">
+        <img src="/logo.png" alt="e2ray logo" className="size-16 object-contain" />
+      </div>
       <SectionHeader title="About & storage" description="Build details and where local data is kept." icon={Info} />
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <dl>
