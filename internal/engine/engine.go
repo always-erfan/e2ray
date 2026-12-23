@@ -121,9 +121,9 @@ type Binary struct {
 
 // Resolver discovers bundled and system engine binaries.
 type Resolver struct {
-	DataDir string
-	ExeDir  string
-	Roots   []string
+	DataDir  string
+	ExeDir   string
+	Roots    []string
 	Manifest *Manifest
 }
 
@@ -140,11 +140,23 @@ func NewResolver(dataDir string) *Resolver {
 		filepath.Join(exeDir, "..", "share", "e2ray", "engines"),
 		filepath.Join(exeDir, "..", "lib", "e2ray", "engines"),
 		filepath.Join(dataDir, "engines"),
-		filepath.Join("engines", "bin", runtime.GOOS+"-"+runtime.GOARCH),
-		filepath.Join("engines", "bin"),
 	)
+	// Repository-relative roots are a development convenience only. Gate them
+	// on a go.mod so a packaged application launched from an untrusted working
+	// directory never loads engines from that directory.
+	if hasRepoModule() {
+		r.Roots = append(r.Roots,
+			filepath.Join("engines", "bin", runtime.GOOS+"-"+runtime.GOARCH),
+			filepath.Join("engines", "bin"),
+		)
+	}
 	r.Manifest = LoadManifest(r.Roots)
 	return r
+}
+
+func hasRepoModule() bool {
+	st, err := os.Stat("go.mod")
+	return err == nil && !st.IsDir()
 }
 
 // Find locates an engine binary.
@@ -278,7 +290,7 @@ func exeSuffix() string {
 func isSystemPath(path string) bool {
 	abs, _ := filepath.Abs(path)
 	for _, prefix := range []string{"/usr/bin", "/usr/sbin", "/bin", "/sbin", "/usr/local/bin"} {
-		if strings.HasPrefix(abs, prefix) {
+		if abs == prefix || strings.HasPrefix(abs, prefix+string(filepath.Separator)) {
 			return true
 		}
 	}

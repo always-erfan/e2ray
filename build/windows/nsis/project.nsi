@@ -93,6 +93,11 @@ Section
     
     !insertmacro wails.files
 
+    SetOutPath "$INSTDIR\engines"
+    File /r "..\..\..\engines\bin\windows-amd64\*.*"
+    File "..\..\..\engines\manifest.json"
+    SetOutPath $INSTDIR
+
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 

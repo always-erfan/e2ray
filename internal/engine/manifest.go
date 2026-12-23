@@ -24,20 +24,34 @@ type Manifest struct {
 
 // ManifestEntry is one engine release.
 type ManifestEntry struct {
-	Name     string                       `json:"name"`
-	Version  string                       `json:"version"`
-	License  string                       `json:"license"`
-	Homepage string                       `json:"homepage"`
-	Source   string                       `json:"source,omitempty"`
+	Name      string                      `json:"name"`
+	Version   string                      `json:"version"`
+	License   string                      `json:"license"`
+	Homepage  string                      `json:"homepage"`
+	Source    string                      `json:"source,omitempty"`
 	Artifacts map[string]ManifestArtifact `json:"artifacts"`
 }
 
-// ManifestArtifact pins one platform binary.
+// ManifestArtifact pins one platform binary and its verified companion files.
 type ManifestArtifact struct {
+	Path          string         `json:"path"`
+	SHA256        string         `json:"sha256"`
+	URL           string         `json:"url,omitempty"`
+	Size          int64          `json:"size,omitempty"`
+	Archive       string         `json:"archive,omitempty"`
+	ArchiveSHA256 string         `json:"archiveSha256,omitempty"`
+	ArchiveSize   int64          `json:"archiveSize,omitempty"`
+	Files         []ManifestFile `json:"files,omitempty"`
+}
+
+// ManifestFile pins one file extracted from a release archive. Path is relative
+// to the platform engines directory; Entry is the path inside the archive.
+type ManifestFile struct {
+	Entry  string `json:"entry"`
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`
-	URL    string `json:"url,omitempty"`
 	Size   int64  `json:"size,omitempty"`
+	Mode   string `json:"mode,omitempty"`
 }
 
 // Find returns the entry and artifact for an engine on a platform.
@@ -62,7 +76,9 @@ func LoadManifest(roots []string) *Manifest {
 	exe, _ := os.Executable()
 	candidates := []string{
 		filepath.Join(filepath.Dir(exe), "engines", "manifest.json"),
-		"engines/manifest.json",
+	}
+	if hasRepoModule() {
+		candidates = append(candidates, "engines/manifest.json")
 	}
 	for _, r := range roots {
 		candidates = append(candidates, filepath.Join(r, "manifest.json"))

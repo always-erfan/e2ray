@@ -23,11 +23,46 @@ contents:
     dst: "/usr/share/icons/hicolor/128x128/apps/e2ray.png"
   - src: "./build/linux/e2ray.desktop"
     dst: "/usr/share/applications/e2ray.desktop"
+  # Pinned engine binaries and manifest fetched by scripts/fetch-engines.
+  - src: "./engines/bin/linux-amd64/sing-box"
+    dst: "/usr/local/share/e2ray/engines/sing-box"
+    file_info:
+      mode: 0755
+  - src: "./engines/bin/linux-amd64/libcronet.so"
+    dst: "/usr/local/share/e2ray/engines/libcronet.so"
+    file_info:
+      mode: 0644
+  - src: "./engines/bin/linux-amd64/xray"
+    dst: "/usr/local/share/e2ray/engines/xray"
+    file_info:
+      mode: 0755
+  - src: "./engines/bin/linux-amd64/geoip.dat"
+    dst: "/usr/local/share/e2ray/engines/geoip.dat"
+    file_info:
+      mode: 0644
+  - src: "./engines/bin/linux-amd64/geosite.dat"
+    dst: "/usr/local/share/e2ray/engines/geosite.dat"
+    file_info:
+      mode: 0644
+  - src: "./engines/bin/linux-amd64/LICENSE-sing-box"
+    dst: "/usr/local/share/e2ray/engines/LICENSE-sing-box"
+    file_info:
+      mode: 0644
+  - src: "./engines/bin/linux-amd64/LICENSE-xray"
+    dst: "/usr/local/share/e2ray/engines/LICENSE-xray"
+    file_info:
+      mode: 0644
+  - src: "./engines/manifest.json"
+    dst: "/usr/local/share/e2ray/engines/manifest.json"
+    file_info:
+      mode: 0644
 
 # e2ray is built with the GTK3 + WebKit2GTK 4.1 stack (-tags gtk3).
 depends:
   - libgtk-3-0
   - libwebkit2gtk-4.1-0
+  - openvpn
+  - openconnect
 
 # Distribution-specific overrides for different package formats
 overrides:
@@ -36,12 +71,16 @@ overrides:
     depends:
       - gtk3
       - webkit2gtk4.1
+      - openvpn
+      - openconnect
 
   # Arch Linux packages
   archlinux:
     depends:
       - gtk3
       - webkit2gtk-4.1
+      - openvpn
+      - openconnect
 
 # scripts section to ensure desktop database is updated after install
 scripts:

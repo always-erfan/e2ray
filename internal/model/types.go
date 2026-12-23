@@ -116,11 +116,11 @@ type DNSConfig struct {
 // RoutingConfig is a portable subset of routing rules understood by the
 // normalizer. Engine-specific rules remain in RawConfiguration.
 type RoutingConfig struct {
-	Mode        string     `json:"mode,omitempty"` // global, rule, direct
-	BypassLAN   bool       `json:"bypassLan"`
-	BypassChina bool       `json:"bypassChina"`
+	Mode        string      `json:"mode,omitempty"` // global, rule, direct
+	BypassLAN   bool        `json:"bypassLan"`
+	BypassChina bool        `json:"bypassChina"`
 	Rules       []RouteRule `json:"rules,omitempty"`
-	Final       string     `json:"final,omitempty"`
+	Final       string      `json:"final,omitempty"`
 }
 
 // RouteRule is a single routing decision.
@@ -135,16 +135,16 @@ type RouteRule struct {
 // Secrets contains sensitive material. It is never serialised into profile
 // JSON returned to the frontend and is stored in the OS credential vault.
 type Secrets struct {
-	Username    string            `json:"username,omitempty"`
-	Password    string            `json:"password,omitempty"`
-	PrivateKey  string            `json:"privateKey,omitempty"`
-	Passphrase  string            `json:"passphrase,omitempty"`
-	OTPSecret   string            `json:"otpSecret,omitempty"`
-	ClientCert  string            `json:"clientCert,omitempty"`
-	ClientKey   string            `json:"clientKey,omitempty"`
-	CACert      string            `json:"caCert,omitempty"`
-	TLSKey      string            `json:"tlsKey,omitempty"`
-	Extra       map[string]string `json:"extra,omitempty"`
+	Username   string            `json:"username,omitempty"`
+	Password   string            `json:"password,omitempty"`
+	PrivateKey string            `json:"privateKey,omitempty"`
+	Passphrase string            `json:"passphrase,omitempty"`
+	OTPSecret  string            `json:"otpSecret,omitempty"`
+	ClientCert string            `json:"clientCert,omitempty"`
+	ClientKey  string            `json:"clientKey,omitempty"`
+	CACert     string            `json:"caCert,omitempty"`
+	TLSKey     string            `json:"tlsKey,omitempty"`
+	Extra      map[string]string `json:"extra,omitempty"`
 }
 
 // Empty reports whether the secret set contains no values.
@@ -168,13 +168,13 @@ func (s Secrets) Clone() Secrets {
 
 // CredentialField describes one secret a profile needs before connecting.
 type CredentialField struct {
-	Key         string `json:"key"`
-	Label       string `json:"label"`
-	Kind        string `json:"kind"` // text, password, otp, private-key, certificate, select
-	Required    bool   `json:"required"`
-	Secret      bool   `json:"secret"`
-	Placeholder string `json:"placeholder,omitempty"`
-	Help        string `json:"help,omitempty"`
+	Key         string   `json:"key"`
+	Label       string   `json:"label"`
+	Kind        string   `json:"kind"` // text, password, otp, private-key, certificate, select
+	Required    bool     `json:"required"`
+	Secret      bool     `json:"secret"`
+	Placeholder string   `json:"placeholder,omitempty"`
+	Help        string   `json:"help,omitempty"`
 	Options     []string `json:"options,omitempty"`
 }
 
@@ -277,20 +277,20 @@ func (p *Profile) Sanitized() *Profile {
 
 // Subscription is a remote profile list.
 type Subscription struct {
-	ID             string     `json:"id"`
-	Name           string     `json:"name"`
-	URL            string     `json:"url"`
+	ID             string       `json:"id"`
+	Name           string       `json:"name"`
+	URL            string       `json:"url"`
 	Format         ImportFormat `json:"format,omitempty"`
-	Enabled        bool       `json:"enabled"`
-	AutoUpdate     bool       `json:"autoUpdate"`
-	UpdateInterval int        `json:"updateIntervalMinutes"`
-	LastUpdated    *time.Time `json:"lastUpdated,omitempty"`
-	LastError      string     `json:"lastError,omitempty"`
-	ProfileCount   int        `json:"profileCount"`
-	ETag           string     `json:"etag,omitempty"`
-	LastModified   string     `json:"lastModified,omitempty"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	UpdatedAt      time.Time  `json:"updatedAt"`
+	Enabled        bool         `json:"enabled"`
+	AutoUpdate     bool         `json:"autoUpdate"`
+	UpdateInterval int          `json:"updateIntervalMinutes"`
+	LastUpdated    *time.Time   `json:"lastUpdated,omitempty"`
+	LastError      string       `json:"lastError,omitempty"`
+	ProfileCount   int          `json:"profileCount"`
+	ETag           string       `json:"etag,omitempty"`
+	LastModified   string       `json:"lastModified,omitempty"`
+	CreatedAt      time.Time    `json:"createdAt"`
+	UpdatedAt      time.Time    `json:"updatedAt"`
 }
 
 // Settings is the persisted application configuration.
@@ -339,39 +339,39 @@ func DefaultSettings() Settings {
 type ConnectionState string
 
 const (
-	StateDisconnected ConnectionState = "disconnected"
-	StatePreparing    ConnectionState = "preparing"
+	StateDisconnected   ConnectionState = "disconnected"
+	StatePreparing      ConnectionState = "preparing"
 	StateAuthenticating ConnectionState = "authenticating"
-	StateConnecting   ConnectionState = "connecting"
-	StateConnected    ConnectionState = "connected"
-	StateReconnecting ConnectionState = "reconnecting"
-	StateDisconnecting ConnectionState = "disconnecting"
-	StateFailed       ConnectionState = "failed"
+	StateConnecting     ConnectionState = "connecting"
+	StateConnected      ConnectionState = "connected"
+	StateReconnecting   ConnectionState = "reconnecting"
+	StateDisconnecting  ConnectionState = "disconnecting"
+	StateFailed         ConnectionState = "failed"
 )
 
 // ConnectionStatus is emitted to the frontend on every transition.
 type ConnectionStatus struct {
-	State           ConnectionState `json:"state"`
-	ProfileID       string          `json:"profileId,omitempty"`
-	ProfileName     string          `json:"profileName,omitempty"`
-	Engine          EngineKind      `json:"engine,omitempty"`
-	Server          string          `json:"server,omitempty"`
-	Interface       string          `json:"interface,omitempty"`
-	Since           *time.Time      `json:"since,omitempty"`
-	Error           string          `json:"error,omitempty"`
-	Warning         string          `json:"warning,omitempty"`
-	Verified        bool            `json:"verified"`
-	KillSwitch      bool            `json:"killSwitch"`
-	ReconnectAttempt int            `json:"reconnectAttempt"`
-	UploadBps       int64           `json:"uploadBps"`
-	DownloadBps     int64           `json:"downloadBps"`
-	TotalUpload     int64           `json:"totalUpload"`
-	TotalDownload   int64           `json:"totalDownload"`
-	LatencyMs       int64           `json:"latencyMs"`
-	PublicIP        string          `json:"publicIp,omitempty"`
-	DirectIP        string          `json:"directIp,omitempty"`
-	AuthRequired    bool            `json:"authRequired"`
-	AuthChallenge   *AuthChallenge  `json:"authChallenge,omitempty"`
+	State            ConnectionState `json:"state"`
+	ProfileID        string          `json:"profileId,omitempty"`
+	ProfileName      string          `json:"profileName,omitempty"`
+	Engine           EngineKind      `json:"engine,omitempty"`
+	Server           string          `json:"server,omitempty"`
+	Interface        string          `json:"interface,omitempty"`
+	Since            *time.Time      `json:"since,omitempty"`
+	Error            string          `json:"error,omitempty"`
+	Warning          string          `json:"warning,omitempty"`
+	Verified         bool            `json:"verified"`
+	KillSwitch       bool            `json:"killSwitch"`
+	ReconnectAttempt int             `json:"reconnectAttempt"`
+	UploadBps        int64           `json:"uploadBps"`
+	DownloadBps      int64           `json:"downloadBps"`
+	TotalUpload      int64           `json:"totalUpload"`
+	TotalDownload    int64           `json:"totalDownload"`
+	LatencyMs        int64           `json:"latencyMs"`
+	PublicIP         string          `json:"publicIp,omitempty"`
+	DirectIP         string          `json:"directIp,omitempty"`
+	AuthRequired     bool            `json:"authRequired"`
+	AuthChallenge    *AuthChallenge  `json:"authChallenge,omitempty"`
 }
 
 // AuthChallenge represents one interactive authentication step.
@@ -390,29 +390,29 @@ type AuthChallenge struct {
 
 // EngineInfo describes a discovered engine binary.
 type EngineInfo struct {
-	Name        EngineKind `json:"name"`
-	Path        string     `json:"path"`
-	Version     string     `json:"version,omitempty"`
-	Available   bool       `json:"available"`
-	Bundled     bool       `json:"bundled"`
-	System      bool       `json:"system"`
-	Verified    bool       `json:"verified"`
-	Error       string     `json:"error,omitempty"`
-	Capabilities []string  `json:"capabilities,omitempty"`
-	License     string     `json:"license,omitempty"`
-	Homepage    string     `json:"homepage,omitempty"`
+	Name         EngineKind `json:"name"`
+	Path         string     `json:"path"`
+	Version      string     `json:"version,omitempty"`
+	Available    bool       `json:"available"`
+	Bundled      bool       `json:"bundled"`
+	System       bool       `json:"system"`
+	Verified     bool       `json:"verified"`
+	Error        string     `json:"error,omitempty"`
+	Capabilities []string   `json:"capabilities,omitempty"`
+	License      string     `json:"license,omitempty"`
+	Homepage     string     `json:"homepage,omitempty"`
 }
 
 // LogEntry is a structured log record. Secrets must be redacted before
 // entries reach this type.
 type LogEntry struct {
-	ID        int64                  `json:"id"`
-	Time      time.Time              `json:"time"`
-	Level     string                 `json:"level"`
-	Source    string                 `json:"source"`
-	Message   string                 `json:"message"`
-	Fields    map[string]string      `json:"fields,omitempty"`
-	ProfileID string                 `json:"profileId,omitempty"`
+	ID        int64             `json:"id"`
+	Time      time.Time         `json:"time"`
+	Level     string            `json:"level"`
+	Source    string            `json:"source"`
+	Message   string            `json:"message"`
+	Fields    map[string]string `json:"fields,omitempty"`
+	ProfileID string            `json:"profileId,omitempty"`
 }
 
 // ConnectionRecord is persisted connection history.
@@ -442,10 +442,10 @@ type Detection struct {
 
 // ImportResult is returned by the import pipeline.
 type ImportResult struct {
-	Profiles []*Profile `json:"profiles"`
+	Profiles []*Profile    `json:"profiles"`
 	Errors   []ImportError `json:"errors,omitempty"`
-	Detected Detection  `json:"detected"`
-	Warnings []string   `json:"warnings,omitempty"`
+	Detected Detection     `json:"detected"`
+	Warnings []string      `json:"warnings,omitempty"`
 }
 
 // ImportError describes a single failed item inside a batch import.
@@ -474,20 +474,20 @@ type AuthInput struct {
 
 // DiagnosticsReport summarises platform readiness.
 type DiagnosticsReport struct {
-	OS               string            `json:"os"`
-	Arch             string            `json:"arch"`
-	Privileged       bool              `json:"privileged"`
-	PrivilegeMethod  string            `json:"privilegeMethod"`
-	TUNSupported     bool              `json:"tunSupported"`
-	IPv6Supported    bool              `json:"ipv6Supported"`
-	DNSBackend       string            `json:"dnsBackend"`
-	FirewallBackend  string            `json:"firewallBackend"`
-	Engines          []EngineInfo      `json:"engines"`
-	Checks           []DiagnosticCheck `json:"checks"`
-	Network          NetworkSummary    `json:"network"`
-	DataDirectory    string            `json:"dataDirectory"`
-	Version          string            `json:"version"`
-	Commit           string            `json:"commit"`
+	OS              string            `json:"os"`
+	Arch            string            `json:"arch"`
+	Privileged      bool              `json:"privileged"`
+	PrivilegeMethod string            `json:"privilegeMethod"`
+	TUNSupported    bool              `json:"tunSupported"`
+	IPv6Supported   bool              `json:"ipv6Supported"`
+	DNSBackend      string            `json:"dnsBackend"`
+	FirewallBackend string            `json:"firewallBackend"`
+	Engines         []EngineInfo      `json:"engines"`
+	Checks          []DiagnosticCheck `json:"checks"`
+	Network         NetworkSummary    `json:"network"`
+	DataDirectory   string            `json:"dataDirectory"`
+	Version         string            `json:"version"`
+	Commit          string            `json:"commit"`
 }
 
 // DiagnosticCheck is one readiness check.

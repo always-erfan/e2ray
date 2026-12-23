@@ -362,9 +362,12 @@ func parseWireGuardURI(line string) (*model.Profile, error) {
 	if u.User != nil {
 		p.Metadata["privateKey"] = u.User.Username()
 	}
-	for _, k := range []string{"publickey", "presharedkey", "address", "mtu", "reserved", "allowedips", "keepalive"} {
-		if v := q.Get(k); v != "" {
-			p.Metadata[k] = v
+	for raw, key := range map[string]string{
+		"publickey": "publicKey", "presharedkey": "presharedKey", "address": "address",
+		"mtu": "mtu", "reserved": "reserved", "allowedips": "allowedIPs", "keepalive": "keepalive",
+	} {
+		if v := q.Get(raw); v != "" {
+			p.Metadata[key] = v
 		}
 	}
 	p.Raw = []byte(line)
@@ -582,16 +585,32 @@ func portOr(s string, fallback int) int {
 
 func anyPort(v any, fallback int) int {
 	switch t := v.(type) {
+	case int:
+		return validPortOr(t, fallback)
+	case int64:
+		return validPortOr(int(t), fallback)
+	case uint64:
+		if t <= 65535 {
+			return validPortOr(int(t), fallback)
+		}
 	case float64:
-		return int(t)
+		return validPortOr(int(t), fallback)
+	case float32:
+		return validPortOr(int(t), fallback)
 	case string:
 		return portOr(t, fallback)
 	case json.Number:
 		n, _ := t.Int64()
-		return int(n)
-	default:
+		return validPortOr(int(n), fallback)
+	}
+	return fallback
+}
+
+func validPortOr(n, fallback int) int {
+	if n < 1 || n > 65535 {
 		return fallback
 	}
+	return n
 }
 
 func defaultString(v, fallback string) string {

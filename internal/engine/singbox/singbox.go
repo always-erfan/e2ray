@@ -62,10 +62,10 @@ func (e *Engine) Prepare(ctx context.Context, req *engine.Request) (*engine.Laun
 	}
 	cfgPath := filepath.Join(req.WorkDir, "sing-box-"+safeID(req.Profile.ID)+".json")
 	spec := &engine.LaunchSpec{
-		Engine:         model.EngineSingBox,
-		InterfaceHint:  req.TUNName,
-		TUNName:        req.TUNName,
-		HealthCheckURL: "https://api.ipify.org?format=json",
+		Engine:          model.EngineSingBox,
+		InterfaceHint:   req.TUNName,
+		TUNName:         req.TUNName,
+		HealthCheckURL:  "https://api.ipify.org?format=json",
 		AuthInteractive: false,
 		Notes: []string{
 			fmt.Sprintf("sing-box %s", b.Version),
@@ -117,15 +117,15 @@ func BuildConfig(req *engine.Request) (map[string]any, error) {
 		"log": map[string]any{"level": "info", "timestamp": true},
 		"inbounds": []any{
 			map[string]any{
-				"type":           "tun",
-				"tag":            "tun-in",
-				"interface_name": tunName,
-				"address":        []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
-				"mtu":            9000,
-				"auto_route":     true,
-				"strict_route":   true,
-				"stack":          "system",
-				"sniff":          true,
+				"type":                       "tun",
+				"tag":                        "tun-in",
+				"interface_name":             tunName,
+				"address":                    []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
+				"mtu":                        9000,
+				"auto_route":                 true,
+				"strict_route":               true,
+				"stack":                      "system",
+				"sniff":                      true,
 				"sniff_override_destination": false,
 			},
 		},
@@ -407,7 +407,7 @@ func extendSingBoxConfig(p *model.Profile, req *engine.Request) (map[string]any,
 		inbounds = append(inbounds, map[string]any{
 			"type": "tun", "tag": "e2ray-tun", "interface_name": tunName,
 			"address": []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
-			"mtu": 9000, "auto_route": true, "strict_route": true, "stack": "system", "sniff": true,
+			"mtu":     9000, "auto_route": true, "strict_route": true, "stack": "system", "sniff": true,
 		})
 		cfg["inbounds"] = inbounds
 	}

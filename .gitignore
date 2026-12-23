@@ -3,3 +3,6 @@
 bin
 frontend/dist
 frontend/node_modules
+
+# Downloaded engine binaries (fetched from pinned manifest)
+engines/bin/

@@ -57,9 +57,13 @@ func (s *SubscriptionService) Add(name, rawURL string) (*model.Subscription, err
 	if err != nil {
 		return nil, err
 	}
+	interval := 720
+	if settings, serr := c.Store.GetSettings(); serr == nil && settings.SubscriptionHours >= 1 && settings.SubscriptionHours <= 168 {
+		interval = settings.SubscriptionHours * 60
+	}
 	sub := &model.Subscription{
 		ID: uuid.NewString(), Name: name, URL: rawURL, Enabled: true, AutoUpdate: true,
-		UpdateInterval: 720, ETag: fetched.ETag, LastModified: fetched.LastModified,
+		UpdateInterval: interval, ETag: fetched.ETag, LastModified: fetched.LastModified,
 	}
 	data := trimPayload(fetched.Body)
 	res, perr := parse.Parse(data, model.SourceSubscription, "", sub.ID)
@@ -111,8 +115,15 @@ func (s *SubscriptionService) UpdateSettings(id, name string, autoUpdate bool, i
 	if len(name) > 120 {
 		return nil, fmt.Errorf("subscription name is too long")
 	}
-	if intervalMinutes < 15 || intervalMinutes > 10080 {
+	if intervalMinutes < 0 || intervalMinutes > 10080 || (intervalMinutes > 0 && intervalMinutes < 15) {
 		return nil, fmt.Errorf("update interval must be between 15 minutes and 7 days")
+	}
+	if intervalMinutes == 0 {
+		if settings, serr := s.core.Store.GetSettings(); serr == nil && settings.SubscriptionHours >= 1 && settings.SubscriptionHours <= 168 {
+			intervalMinutes = settings.SubscriptionHours * 60
+		} else {
+			intervalMinutes = 720
+		}
 	}
 	sub.Name = name
 	sub.AutoUpdate = autoUpdate

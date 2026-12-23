@@ -88,7 +88,7 @@ func (m *Manager) newChallenge(p *model.Profile, fields []model.CredentialField,
 	ch := &challenge{
 		AuthChallenge: model.AuthChallenge{
 			ID: uuid.NewString(), ProfileID: p.ID, Protocol: p.Protocol,
-			Title: "Sign in to " + p.Name,
+			Title:  "Sign in to " + p.Name,
 			Fields: fields, Step: 1, MaxSteps: 1,
 			CanRemember: !interactive,
 			ExpiresAt:   time.Now().Add(10 * time.Minute),

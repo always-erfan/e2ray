@@ -43,11 +43,12 @@ type process interface {
 
 // Options configures a supervised session.
 type Options struct {
-	ID        string
-	KillSwitch bool
-	DNS       []string
-	TUNName   string
-	ServerIPs []string
+	ID                 string
+	KillSwitch         bool
+	IPv6LeakProtection bool
+	DNS                []string
+	TUNName            string
+	ServerIPs          []string
 }
 
 // Session is a running set of engine processes.

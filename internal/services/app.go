@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"runtime"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/always-erfan/e2ray/internal/credentials"
 	"github.com/always-erfan/e2ray/internal/model"
 	"github.com/always-erfan/e2ray/internal/platform"
 	"github.com/always-erfan/e2ray/internal/privilege"
@@ -17,19 +19,19 @@ import (
 
 // Bootstrap is the initial state snapshot sent to the frontend.
 type Bootstrap struct {
-	Version       string                    `json:"version"`
-	Commit        string                    `json:"commit"`
-	Settings      model.Settings            `json:"settings"`
-	Status        model.ConnectionStatus    `json:"status"`
-	Engines       []model.EngineInfo        `json:"engines"`
-	Diagnostics   model.DiagnosticsReport   `json:"diagnostics"`
-	Subscriptions []*model.Subscription     `json:"subscriptions"`
-	ProfileCount  int                       `json:"profileCount"`
-	Groups        []string                  `json:"groups"`
-	VaultMode     string                    `json:"vaultMode"`
-	VaultError    string                    `json:"vaultError,omitempty"`
-	LogPath       string                    `json:"logPath"`
-	DataDir       string                    `json:"dataDir"`
+	Version       string                  `json:"version"`
+	Commit        string                  `json:"commit"`
+	Settings      model.Settings          `json:"settings"`
+	Status        model.ConnectionStatus  `json:"status"`
+	Engines       []model.EngineInfo      `json:"engines"`
+	Diagnostics   model.DiagnosticsReport `json:"diagnostics"`
+	Subscriptions []*model.Subscription   `json:"subscriptions"`
+	ProfileCount  int                     `json:"profileCount"`
+	Groups        []string                `json:"groups"`
+	VaultMode     string                  `json:"vaultMode"`
+	VaultError    string                  `json:"vaultError,omitempty"`
+	LogPath       string                  `json:"logPath"`
+	DataDir       string                  `json:"dataDir"`
 }
 
 // AppService exposes application-level settings, diagnostics and lifecycle.
@@ -44,11 +46,40 @@ func NewAppService(core *Core) *AppService { return &AppService{core: core} }
 func (s *AppService) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	c := s.core
 	c.startCtx = ctx
-	c.app = newWailsBinding()
+	if c.newBinding != nil {
+		c.app = c.newBinding()
+	} else {
+		c.app = newWailsBinding()
+	}
 	if c.Manager != nil {
 		c.Manager.SetEmitter(func(name string, data any) {
 			c.emit(name, data)
 		})
+	}
+	if settings, err := c.Store.GetSettings(); err != nil {
+		c.Log.Warn("settings", "load settings: %v", err)
+	} else {
+		c.Log.SetLevel(settings.LogLevel)
+		if settings.LaunchAtLogin && c.app != nil {
+			go func() {
+				if err := c.app.SetAutostart(true); err != nil {
+					c.Log.Warn("settings", "sync launch at login: %v", err)
+				}
+			}()
+		}
+		if id := strings.TrimSpace(settings.AutoConnectID); id != "" {
+			if _, err := c.Store.GetProfile(id); err != nil {
+				c.Log.Warn("connection", "auto-connect profile %s is unavailable: %v", id, err)
+			} else {
+				go func() {
+					if err := c.Manager.Connect(id); err != nil {
+						c.Log.Warn("connection", "auto-connect %s: %v", id, err)
+					} else {
+						c.Log.Info("connection", "auto-connect requested for %s", id)
+					}
+				}()
+			}
+		}
 	}
 	ch, unsub := c.Log.Subscribe(256)
 	c.mu.Lock()
@@ -139,17 +170,36 @@ func (s *AppService) GetSettings() (model.Settings, error) {
 	return s.core.Store.GetSettings()
 }
 
-// SaveSettings validates and persists settings.
+// SaveSettings validates and persists settings. Launch-at-login changes are
+// applied to the operating system before the setting is committed so the UI
+// never reports a state that the OS rejected.
 func (s *AppService) SaveSettings(in model.Settings) (model.Settings, error) {
 	out, err := validateSettings(in)
 	if err != nil {
 		return model.Settings{}, err
 	}
-	if err := s.core.Store.SaveSettings(out); err != nil {
+	c := s.core
+	previous, perr := c.Store.GetSettings()
+	if perr != nil {
+		previous = model.DefaultSettings()
+	}
+	autostartChanged := out.LaunchAtLogin != previous.LaunchAtLogin
+	if autostartChanged {
+		if c.app == nil {
+			return model.Settings{}, fmt.Errorf("launch at login cannot be changed before the desktop shell is ready")
+		}
+		if err := c.app.SetAutostart(out.LaunchAtLogin); err != nil {
+			return model.Settings{}, fmt.Errorf("update launch at login: %w", err)
+		}
+	}
+	if err := c.Store.SaveSettings(out); err != nil {
+		if autostartChanged {
+			_ = c.app.SetAutostart(previous.LaunchAtLogin)
+		}
 		return model.Settings{}, err
 	}
-	s.core.Log.SetLevel(out.LogLevel)
-	s.core.Log.Info("settings", "settings updated")
+	c.Log.SetLevel(out.LogLevel)
+	c.Log.Info("settings", "settings updated")
 	return out, nil
 }
 
@@ -160,9 +210,17 @@ func validateSettings(in model.Settings) (model.Settings, error) {
 	default:
 		return out, fmt.Errorf("theme must be system, light or dark")
 	}
+	out.Language = strings.ToLower(strings.TrimSpace(out.Language))
 	if out.Language == "" {
 		out.Language = "en"
 	}
+	if out.Language != "en" {
+		return out, fmt.Errorf("unsupported language %q: only English (en) is available", out.Language)
+	}
+	// e2ray does not collect or transmit telemetry. Keep the compatibility
+	// field disabled so persisted settings cannot claim otherwise.
+	out.Telemetry = false
+	out.AutoConnectID = strings.TrimSpace(out.AutoConnectID)
 	if out.ConnectionTimeout < 10 || out.ConnectionTimeout > 180 {
 		return out, fmt.Errorf("connection timeout must be between 10 and 180 seconds")
 	}
@@ -179,37 +237,21 @@ func validateSettings(in model.Settings) (model.Settings, error) {
 		return out, fmt.Errorf("log level must be debug, info, warn or error")
 	}
 	if out.CustomDNS != "" {
-		for _, s := range strings.Split(out.CustomDNS, ",") {
-			s = strings.TrimSpace(s)
-			if s == "" {
+		var clean []string
+		for _, entry := range strings.Split(out.CustomDNS, ",") {
+			entry = strings.TrimSpace(entry)
+			if entry == "" {
 				continue
 			}
-			host := s
-			if strings.HasPrefix(s, "tls://") || strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "quic://") {
-				host = s[strings.Index(s, "://")+3:]
+			ip := net.ParseIP(entry)
+			if ip == nil {
+				return out, fmt.Errorf("invalid custom DNS server %q: enter IP addresses such as 1.1.1.1 or 2606:4700:4700::1111", entry)
 			}
-			if strings.Contains(host, "#") {
-				host = host[:strings.Index(host, "#")]
-			}
-			if idx := strings.LastIndex(host, ":"); idx > 0 && !strings.Contains(host, "]") {
-				host = host[:idx]
-			}
-			host = strings.Trim(host, "[]")
-			if host != "" && host != "local" {
-				if _, err := parseIPOrHost(host); err != nil {
-					return out, fmt.Errorf("invalid custom DNS server %q", s)
-				}
-			}
+			clean = append(clean, ip.String())
 		}
+		out.CustomDNS = strings.Join(clean, ", ")
 	}
 	return out, nil
-}
-
-func parseIPOrHost(host string) (string, error) {
-	if strings.ContainsAny(host, " /\\") || host == "" {
-		return "", fmt.Errorf("invalid host")
-	}
-	return host, nil
 }
 
 // GetDiagnostics builds a readiness report.
@@ -224,9 +266,9 @@ func (s *AppService) buildDiagnostics(settings model.Settings) model.Diagnostics
 	rep := model.DiagnosticsReport{
 		OS: runtime.GOOS, Arch: runtime.GOARCH, Version: c.Build.Version, Commit: c.Build.Commit,
 		DataDirectory: c.DataDir, Engines: c.Resolver.List(), Network: net,
-		IPv6Supported: net.IPv6Enabled,
-		TUNSupported:  tunSupported(),
-		DNSBackend:    dnsBackend(),
+		IPv6Supported:   net.IPv6Enabled,
+		TUNSupported:    tunSupported(),
+		DNSBackend:      dnsBackend(),
 		FirewallBackend: firewallBackend(),
 	}
 	rep.Privileged, rep.PrivilegeMethod = privilegeState()
@@ -247,14 +289,17 @@ func (s *AppService) buildDiagnostics(settings model.Settings) model.Diagnostics
 		add("Database", "pass", "SQLite database is healthy", "")
 	}
 	// Credential vault.
-	if c.Vault.Mode() == "keyring" {
+	switch c.Vault.Mode() {
+	case credentials.ModeKeyring:
 		add("Credential vault", "pass", "OS keyring is active; secrets are stored in the system credential vault", "")
-	} else {
+	case credentials.ModeFile:
 		msg := "OS keyring unavailable; using an AES-256-GCM encrypted local vault"
 		if pe := c.Vault.ProbeError(); pe != nil {
 			msg += " (" + pe.Error() + ")"
 		}
 		add("Credential vault", "warn", msg, "Install and unlock a Secret Service provider (GNOME Keyring or KWallet) to use the OS keyring.")
+	default:
+		add("Credential vault", "warn", "Credential vault is memory-only; stored credentials will be lost when e2ray exits", "Install and unlock a Secret Service provider (GNOME Keyring or KWallet) to persist credentials securely.")
 	}
 	// Privilege.
 	if rep.Privileged {

@@ -111,7 +111,7 @@ func buildXrayConfig(req *engine.Request, socksPort int) (map[string]any, error)
 	if p.TLS.Enabled || p.Security == "tls" || p.Security == "reality" {
 		if p.Security == "reality" {
 			rs := map[string]any{
-				"serverName": p.TLS.ServerName,
+				"serverName":  p.TLS.ServerName,
 				"fingerprint": defaultString(p.TLS.Fingerprint, "chrome"),
 				"publicKey":   p.TLS.RealityPublicKey,
 				"shortId":     p.TLS.RealityShortID,
@@ -120,7 +120,7 @@ func buildXrayConfig(req *engine.Request, socksPort int) (map[string]any, error)
 			stream["realitySettings"] = rs
 		} else {
 			ts := map[string]any{
-				"serverName": p.TLS.ServerName,
+				"serverName":    p.TLS.ServerName,
 				"allowInsecure": p.TLS.Insecure,
 			}
 			if len(p.TLS.ALPN) > 0 {
@@ -153,25 +153,25 @@ func buildXrayConfig(req *engine.Request, socksPort int) (map[string]any, error)
 		}
 		outbound = map[string]any{
 			"tag": "proxy", "protocol": "vless",
-			"settings": map[string]any{"vnext": []any{map[string]any{"address": p.Server, "port": p.Port, "users": []any{user}}}},
+			"settings":       map[string]any{"vnext": []any{map[string]any{"address": p.Server, "port": p.Port, "users": []any{user}}}},
 			"streamSettings": stream,
 		}
 	case model.ProtocolVMess:
 		outbound = map[string]any{
 			"tag": "proxy", "protocol": "vmess",
-			"settings": map[string]any{"vnext": []any{map[string]any{"address": p.Server, "port": p.Port, "users": []any{map[string]any{"id": p.UUID, "alterId": 0, "security": defaultString(p.Security, "auto")}}}}},
+			"settings":       map[string]any{"vnext": []any{map[string]any{"address": p.Server, "port": p.Port, "users": []any{map[string]any{"id": p.UUID, "alterId": 0, "security": defaultString(p.Security, "auto")}}}}},
 			"streamSettings": stream,
 		}
 	case model.ProtocolTrojan:
 		outbound = map[string]any{
 			"tag": "proxy", "protocol": "trojan",
-			"settings": map[string]any{"servers": []any{map[string]any{"address": p.Server, "port": p.Port, "password": req.Secrets.Password}}},
+			"settings":       map[string]any{"servers": []any{map[string]any{"address": p.Server, "port": p.Port, "password": req.Secrets.Password}}},
 			"streamSettings": stream,
 		}
 	case model.ProtocolShadowsocks:
 		outbound = map[string]any{
 			"tag": "proxy", "protocol": "shadowsocks",
-			"settings": map[string]any{"servers": []any{map[string]any{"address": p.Server, "port": p.Port, "method": p.Method, "password": req.Secrets.Password}}},
+			"settings":       map[string]any{"servers": []any{map[string]any{"address": p.Server, "port": p.Port, "method": p.Method, "password": req.Secrets.Password}}},
 			"streamSettings": stream,
 		}
 	default:
@@ -217,7 +217,7 @@ func extendXrayConfig(p *model.Profile, socksPort int) (map[string]any, error) {
 	if tag != "" {
 		cfg["routing"] = map[string]any{
 			"domainStrategy": "AsIs",
-			"rules": []any{map[string]any{"type": "field", "network": "tcp,udp", "outboundTag": tag}},
+			"rules":          []any{map[string]any{"type": "field", "network": "tcp,udp", "outboundTag": tag}},
 		}
 	}
 	cfg["log"] = map[string]any{"loglevel": "info"}
@@ -240,7 +240,7 @@ func buildTUNFrontend(socksPort int, req *engine.Request) map[string]any {
 		"inbounds": []any{map[string]any{
 			"type": "tun", "tag": "tun-in", "interface_name": tunName,
 			"address": []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
-			"mtu": 9000, "auto_route": true, "strict_route": true, "stack": "system", "sniff": true,
+			"mtu":     9000, "auto_route": true, "strict_route": true, "stack": "system", "sniff": true,
 		}},
 		"outbounds": []any{
 			map[string]any{"type": "socks", "tag": "proxy", "server": "127.0.0.1", "server_port": socksPort, "version": "5"},

@@ -5,18 +5,19 @@ package privilege
 
 // Command is sent from the application to the helper.
 type Command struct {
-	Type       string   `json:"type"` // start, stop, stdin, killswitch, dns, ping, status
-	ID         string   `json:"id,omitempty"`
-	Name       string   `json:"name,omitempty"`
-	Binary     string   `json:"binary,omitempty"`
-	Args       []string `json:"args,omitempty"`
-	Env        []string `json:"env,omitempty"`
-	Dir        string   `json:"dir,omitempty"`
-	TUNName    string   `json:"tunName,omitempty"`
-	KillSwitch bool     `json:"killSwitch,omitempty"`
-	DNS        []string `json:"dns,omitempty"`
-	ServerIPs  []string `json:"serverIps,omitempty"`
-	Data       string   `json:"data,omitempty"`
+	Type               string   `json:"type"` // start, stop, stdin, killswitch, dns, ping, status
+	ID                 string   `json:"id,omitempty"`
+	Name               string   `json:"name,omitempty"`
+	Binary             string   `json:"binary,omitempty"`
+	Args               []string `json:"args,omitempty"`
+	Env                []string `json:"env,omitempty"`
+	Dir                string   `json:"dir,omitempty"`
+	TUNName            string   `json:"tunName,omitempty"`
+	KillSwitch         bool     `json:"killSwitch,omitempty"`
+	IPv6LeakProtection bool     `json:"ipv6LeakProtection,omitempty"`
+	DNS                []string `json:"dns,omitempty"`
+	ServerIPs          []string `json:"serverIps,omitempty"`
+	Data               string   `json:"data,omitempty"`
 }
 
 // Message is sent from the helper to the application.

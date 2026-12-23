@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "engines": [
+    {
+      "name": "sing-box",
+      "version": "1.14.11",
+      "license": "GPL-3.0-or-later",
+      "homepage": "https://sing-box.sagernet.org/",
+      "source": "https://github.com/SagerNet/sing-box/releases/tag/v1.14.11",
+      "artifacts": {
+        "linux-amd64": {
+          "path": "sing-box",
+          "sha256": "3e061edbe5b44c1d6fcaa56858ed68bd3dec500151c2d183f7788dbc130b04a5",
+          "size": 73494757,
+          "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-linux-amd64.tar.gz",
+          "archive": "sing-box-1.14.11-linux-amd64.tar.gz",
+          "archiveSha256": "4ee312005becc6cdb9315508f42238d2908eac62cde895d2000aa278ec7feeec",
+          "archiveSize": 30321628,
+          "files": [
+            {
+              "entry": "sing-box-1.14.11-linux-amd64/sing-box",
+              "path": "sing-box",
+              "sha256": "3e061edbe5b44c1d6fcaa56858ed68bd3dec500151c2d183f7788dbc130b04a5",
+              "size": 73494757,
+              "mode": "0755"
+            },
+            {
+              "entry": "sing-box-1.14.11-linux-amd64/libcronet.so",
+              "path": "libcronet.so",
+              "sha256": "fcc7c263c15e4276a315dc094f584f8737874387d06830fd9c29e3acf7a44aa9",
+              "size": 12386536,
+              "mode": "0644"
+            },
+            {
+              "entry": "sing-box-1.14.11-linux-amd64/LICENSE",
+              "path": "LICENSE-sing-box",
+              "sha256": "650d5e3b99a446fb38e820fa87a49562e0c79eab868fff58618ac487a58e554c",
+              "size": 791,
+              "mode": "0644"
+            }
+          ]
+        },
+        "windows-amd64": {
+          "path": "sing-box.exe",
+          "sha256": "221a7ecb4e3caa723f77976ed4e085d625f54d776d1425492aeef4a90cb814d6",
+          "size": 73859584,
+          "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-windows-amd64.zip",
+          "archive": "sing-box-1.14.11-windows-amd64.zip",
+          "archiveSha256": "8cccfc8e6c8f1fe5c52095f62140b86c0b507a94b94010db4281b7dec7c27405",
+          "archiveSize": 31399608,
+          "files": [
+            {
+              "entry": "sing-box-1.14.11-windows-amd64/sing-box.exe",
+              "path": "sing-box.exe",
+              "sha256": "221a7ecb4e3caa723f77976ed4e085d625f54d776d1425492aeef4a90cb814d6",
+              "size": 73859584,
+              "mode": "0755"
+            },
+            {
+              "entry": "sing-box-1.14.11-windows-amd64/libcronet.dll",
+              "path": "libcronet.dll",
+              "sha256": "605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2",
+              "size": 9901056,
+              "mode": "0644"
+            },
+            {
+              "entry": "sing-box-1.14.11-windows-amd64/LICENSE",
+              "path": "LICENSE-sing-box",
+              "sha256": "bb3805862b583aee73ad6f7805ec634747a37257a637a3069857843f05ea589c",
+              "size": 808,
+              "mode": "0644"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "xray",
+      "version": "26.12.22",
+      "license": "MPL-2.0",
+      "homepage": "https://github.com/XTLS/Xray-core",
+      "source": "https://github.com/XTLS/Xray-core/releases/tag/v26.12.22",
+      "artifacts": {
+        "linux-amd64": {
+          "path": "xray",
+          "sha256": "1c5640ac2686869b34620ced0677c46482279bd371fb290dc4bade4a5fec7fcd",
+          "size": 36720764,
+          "url": "https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-64.zip",
+          "archive": "Xray-linux-64.zip",
+          "archiveSha256": "70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e",
+          "archiveSize": 17103934,
+          "files": [
+            {
+              "entry": "xray",
+              "path": "xray",
+              "sha256": "1c5640ac2686869b34620ced0677c46482279bd371fb290dc4bade4a5fec7fcd",
+              "size": 36720764,
+              "mode": "0755"
+            },
+            {
+              "entry": "geoip.dat",
+              "path": "geoip.dat",
+              "sha256": "0e5380f9386523be10408024796895cf020c723f5983beb16776ea6db697ed6a",
+              "size": 2244979,
+              "mode": "0644"
+            },
+            {
+              "entry": "geosite.dat",
+              "path": "geosite.dat",
+              "sha256": "4abb2103fb786456108124e82271ea99ca6f9dd109937f33e7181da614f295ba",
+              "size": 7756628,
+              "mode": "0644"
+            },
+            {
+              "entry": "LICENSE",
+              "path": "LICENSE-xray",
+              "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+              "size": 16725,
+              "mode": "0644"
+            }
+          ]
+        },
+        "windows-amd64": {
+          "path": "xray.exe",
+          "sha256": "ae822a90c80378365c4656b6606b3f226d36aa7cd4c1255c37fb8f031fcab3eb",
+          "size": 36195328,
+          "url": "https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-windows-64.zip",
+          "archive": "Xray-windows-64.zip",
+          "archiveSha256": "911102b2e68f91e38c44a54081657c25c586a1f4119a809b68e24c2e382a369d",
+          "archiveSize": 17059899,
+          "files": [
+            {
+              "entry": "xray.exe",
+              "path": "xray.exe",
+              "sha256": "ae822a90c80378365c4656b6606b3f226d36aa7cd4c1255c37fb8f031fcab3eb",
+              "size": 36195328,
+              "mode": "0755"
+            },
+            {
+              "entry": "geoip.dat",
+              "path": "geoip.dat",
+              "sha256": "0e5380f9386523be10408024796895cf020c723f5983beb16776ea6db697ed6a",
+              "size": 2244979,
+              "mode": "0644"
+            },
+            {
+              "entry": "geosite.dat",
+              "path": "geosite.dat",
+              "sha256": "4abb2103fb786456108124e82271ea99ca6f9dd109937f33e7181da614f295ba",
+              "size": 7756628,
+              "mode": "0644"
+            },
+            {
+              "entry": "wintun.dll",
+              "path": "wintun.dll",
+              "sha256": "e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce",
+              "size": 427552,
+              "mode": "0644"
+            },
+            {
+              "entry": "LICENSE",
+              "path": "LICENSE-xray",
+              "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+              "size": 16725,
+              "mode": "0644"
+            },
+            {
+              "entry": "LICENSE-Wintun",
+              "path": "LICENSE-xray-Wintun",
+              "sha256": "183adac21e7d96c508c8fd34d394b7b6708bc81564ad1bad61ab66143a008cd2",
+              "size": 5431,
+              "mode": "0644"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -34,20 +34,21 @@ type BuildInfo struct {
 
 // Core holds shared dependencies for all bound services.
 type Core struct {
-	Store     *storage.Store
-	Vault     *credentials.Vault
-	Log       *logger.Logger
-	Resolver  *engine.Resolver
-	Manager   *manager.Manager
-	DataDir   string
-	Build     BuildInfo
-	startCtx  context.Context
-	app       appBinding
-	mu        sync.Mutex
-	autoStop  chan struct{}
-	autoOnce  sync.Once
-	logUnsub  func()
-	subMu     sync.Mutex
+	Store      *storage.Store
+	Vault      *credentials.Vault
+	Log        *logger.Logger
+	Resolver   *engine.Resolver
+	Manager    *manager.Manager
+	DataDir    string
+	Build      BuildInfo
+	startCtx   context.Context
+	app        appBinding
+	newBinding func() appBinding
+	mu         sync.Mutex
+	autoStop   chan struct{}
+	autoOnce   sync.Once
+	logUnsub   func()
+	subMu      sync.Mutex
 }
 
 type appBinding interface {
@@ -57,6 +58,7 @@ type appBinding interface {
 	WindowShow()
 	WindowHide()
 	Quit()
+	SetAutostart(enabled bool) error
 }
 
 type httpResult struct {

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,14 +54,14 @@ type Manager struct {
 	dataDir  string
 	emit     func(name string, data any)
 
-	mu         sync.Mutex
-	status     model.ConnectionStatus
-	generation uint64
-	active     *attempt
-	challenges map[string]*challenge
-	directIP   string
+	mu          sync.Mutex
+	status      model.ConnectionStatus
+	generation  uint64
+	active      *attempt
+	challenges  map[string]*challenge
+	directIP    string
 	userStopped bool
-	closed     bool
+	closed      bool
 }
 
 // New constructs a manager with all engine adapters registered.
@@ -437,14 +438,24 @@ func (m *Manager) connectOnce(profileID string, gen uint64) error {
 		dns = desiredDNS(settings, p)
 	}
 	var serverIPs []string
-	if settings.KillSwitch {
+	if settings.KillSwitch || settings.IPv6LeakProtection {
 		rctx, rcancel := context.WithTimeout(ctx, 8*time.Second)
 		serverIPs, err = platform.ResolveServerIPs(rctx, p.Server, p.Port)
 		rcancel()
 		if err != nil {
-			att.cleanup(false)
-			return fmt.Errorf("kill switch requires resolving the VPN server: %w", err)
+			if settings.KillSwitch {
+				att.cleanup(false)
+				return fmt.Errorf("kill switch requires resolving the VPN server: %w", err)
+			}
+			m.log.Warn("connection", "IPv6 leak protection could not resolve server addresses: %v", err)
+			serverIPs = nil
+			err = nil
 		}
+	}
+	leakWarning := ""
+	if settings.IPv6LeakProtection && (runtime.GOOS != "linux" || os.Getenv("E2RAY_PRIVILEGE_DIRECT") == "1") {
+		leakWarning = "IPv6 leak protection is only enforced by the Linux privileged helper; IPv6 traffic may bypass the tunnel on this platform"
+		m.log.Warn("connection", "%s", leakWarning)
 	}
 	req := &engine.Request{
 		Profile: p, Secrets: secrets, Settings: settings, WorkDir: workDir,
@@ -484,7 +495,7 @@ func (m *Manager) connectOnce(profileID string, gen uint64) error {
 	}
 
 	session, err := supervisor.Start(ctx, spec.Processes, supervisor.Options{
-		ID: p.ID, KillSwitch: settings.KillSwitch, DNS: dns, TUNName: tunName, ServerIPs: serverIPs,
+		ID: p.ID, KillSwitch: settings.KillSwitch, IPv6LeakProtection: settings.IPv6LeakProtection && runtime.GOOS == "linux" && os.Getenv("E2RAY_PRIVILEGE_DIRECT") != "1", DNS: dns, TUNName: tunName, ServerIPs: serverIPs,
 	})
 	if err != nil {
 		m.clearActive(att)
@@ -516,6 +527,7 @@ func (m *Manager) connectOnce(profileID string, gen uint64) error {
 		st.State = model.StateConnecting
 		st.Interface = tunName
 		st.KillSwitch = settings.KillSwitch
+		st.Warning = leakWarning
 		st.DirectIP = directIP
 	}) {
 		att.stopAndFinalize("connection cancelled")
@@ -578,7 +590,7 @@ func (m *Manager) connectOnce(profileID string, gen uint64) error {
 		st.Interface = tunName
 		st.DirectIP = directIP
 		st.Error = ""
-		st.Warning = ""
+		st.Warning = leakWarning
 		now := time.Now()
 		st.Since = &now
 	})

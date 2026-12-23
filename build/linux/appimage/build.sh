@@ -14,6 +14,18 @@ cp -r "${APP_BINARY}" "${APP_DIR}/usr/bin/"
 cp "${ICON_PATH}" "${APP_DIR}/"
 cp "${DESKTOP_FILE}" "${APP_DIR}/"
 
+# Bundle the pinned engine binaries and manifest inside the AppImage.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ENGINE_DIR="${SCRIPT_DIR}/../../../engines/bin/linux-amd64"
+ENGINE_MANIFEST="${SCRIPT_DIR}/../../../engines/manifest.json"
+if [ ! -d "${ENGINE_DIR}" ] || [ ! -f "${ENGINE_MANIFEST}" ]; then
+    echo "Missing bundled engines; run: go run ./scripts/fetch-engines -os linux -arch amd64" >&2
+    exit 1
+fi
+mkdir -p "${APP_DIR}/usr/share/e2ray/engines"
+cp -a "${ENGINE_DIR}/." "${APP_DIR}/usr/share/e2ray/engines/"
+cp "${ENGINE_MANIFEST}" "${APP_DIR}/usr/share/e2ray/engines/manifest.json"
+
 if [[ $(uname -m) == *x86_64* ]]; then
     # Download linuxdeploy and make it executable
     wget -q -4 -N https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage

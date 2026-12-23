@@ -100,7 +100,7 @@ func buildTUNFrontend(socksPort int, socksUser, socksPass string, req *engine.Re
 		"inbounds": []any{map[string]any{
 			"type": "tun", "tag": "tun-in", "interface_name": tunName,
 			"address": []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
-			"mtu": 9000, "auto_route": true, "strict_route": true, "stack": "system", "sniff": true,
+			"mtu":     9000, "auto_route": true, "strict_route": true, "stack": "system", "sniff": true,
 		}},
 		"outbounds": []any{
 			map[string]any{"type": "socks", "tag": "proxy", "server": "127.0.0.1", "server_port": socksPort, "version": "5", "username": socksUser, "password": socksPass},

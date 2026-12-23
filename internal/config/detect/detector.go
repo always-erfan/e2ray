@@ -179,7 +179,8 @@ func isSingBoxConfig(obj map[string]any, outbounds []any) bool {
 	return false
 }
 
-func detectYAML(raw []byte) (model.Detection, bool) {	var obj map[string]any
+func detectYAML(raw []byte) (model.Detection, bool) {
+	var obj map[string]any
 	if err := yaml.Unmarshal(raw, &obj); err != nil || len(obj) == 0 {
 		return model.Detection{}, false
 	}
@@ -224,7 +225,26 @@ func looksLikeOpenConnect(text string) bool {
 	if strings.HasPrefix(lower, "openconnect://") {
 		return true
 	}
-	return false
+	// Legacy OpenConnect/NetworkManager key=value profiles.
+	hasServer := false
+	hasHint := false
+	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "[") || strings.Contains(line, "://") {
+			continue
+		}
+		key, _, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(key)) {
+		case "server", "host", "gateway", "serveraddress":
+			hasServer = true
+		case "protocol", "username", "user", "authgroup", "group", "usergroup", "certificate", "clientcertificate", "servercert":
+			hasHint = true
+		}
+	}
+	return hasServer && hasHint
 }
 
 func looksLikeWireGuard(text string) bool {
