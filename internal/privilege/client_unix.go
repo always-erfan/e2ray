@@ -33,7 +33,9 @@ func StartHelper() (*HelperClient, error) {
 		return nil, fmt.Errorf("locate e2ray executable: %w", err)
 	}
 	var cmd *exec.Cmd
-	if path, err := exec.LookPath("pkexec"); err == nil {
+	if os.Geteuid() == 0 {
+		cmd = exec.Command(exe, "--helper")
+	} else if path, err := exec.LookPath("pkexec"); err == nil {
 		cmd = exec.Command(path, exe, "--helper")
 	} else if path, err := exec.LookPath("sudo"); err == nil {
 		// Only non-interactive sudo is attempted; a password prompt would be

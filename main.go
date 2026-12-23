@@ -8,13 +8,17 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/always-erfan/e2ray/internal/credentials"
 	"github.com/always-erfan/e2ray/internal/engine"
 	"github.com/always-erfan/e2ray/internal/logger"
 	"github.com/always-erfan/e2ray/internal/manager"
+	"github.com/always-erfan/e2ray/internal/model"
 	"github.com/always-erfan/e2ray/internal/privilege"
 	"github.com/always-erfan/e2ray/internal/services"
 	"github.com/always-erfan/e2ray/internal/storage"
@@ -22,6 +26,9 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed build/appicon.png
+var trayIcon []byte
 
 var (
 	version = "dev"
@@ -82,6 +89,14 @@ func main() {
 	logSvc := services.NewLogService(core)
 	engineSvc := services.NewEngineService(core)
 
+	// Read the persisted window preferences before the window is created so
+	// Start minimized is honored without flashing the UI.
+	startSettings, serr := store.GetSettings()
+	if serr != nil {
+		appLog.Warn("settings", "load settings at startup: %v", serr)
+		startSettings = model.DefaultSettings()
+	}
+
 	app := application.New(application.Options{
 		Name:        "e2ray",
 		Description: "Universal VPN client for V2Ray, Xray, OpenVPN, OpenConnect, WireGuard, SSH and Happ-compatible subscriptions",
@@ -101,9 +116,8 @@ func main() {
 			ApplicationID: "io.github.alwayserfan.e2ray",
 		},
 	})
-	_ = app
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
 		Title:            "e2ray",
 		Width:            1200,
@@ -112,6 +126,77 @@ func main() {
 		MinHeight:        620,
 		BackgroundColour: application.NewRGB(11, 14, 24),
 		URL:              "/",
+		Hidden:           startSettings.StartMinimized,
+	})
+
+	showWindow := func() {
+		win.Show()
+		win.Focus()
+	}
+
+	var quitApproved atomic.Bool
+	var prompting atomic.Bool
+
+	requestQuit := func() {
+		settings, err := store.GetSettings()
+		if err != nil {
+			settings = model.DefaultSettings()
+		}
+		active := connectionActive(mgr.Status().State)
+		if !active || !settings.ConfirmQuit {
+			quitApproved.Store(true)
+			app.Quit()
+			return
+		}
+		if !prompting.CompareAndSwap(false, true) {
+			return
+		}
+		dlg := app.Dialog.Question()
+		dlg.SetTitle("Quit e2ray while connected?")
+		dlg.SetMessage("Quitting disconnects the active VPN session and restores the system network configuration.")
+		quitBtn := dlg.AddButton("Disconnect & Quit")
+		cancelBtn := dlg.AddButton("Cancel")
+		dlg.SetDefaultButton(cancelBtn)
+		dlg.SetCancelButton(cancelBtn)
+		quitBtn.OnClick(func() {
+			prompting.Store(false)
+			quitApproved.Store(true)
+			app.Quit()
+		})
+		cancelBtn.OnClick(func() { prompting.Store(false) })
+		dlg.Show()
+		// Closing the native dialog with the window manager does not invoke a
+		// button callback; release the guard after a bounded interval.
+		time.AfterFunc(2*time.Minute, func() { prompting.Store(false) })
+	}
+
+	tray := app.SystemTray.New()
+	tray.SetIcon(trayIcon)
+	tray.SetTooltip("e2ray VPN")
+	trayMenu := application.NewMenu()
+	trayMenu.Add("Show e2ray").OnClick(func(*application.Context) { showWindow() })
+	trayMenu.AddSeparator()
+	trayMenu.Add("Quit e2ray").OnClick(func(*application.Context) { requestQuit() })
+	tray.SetMenu(trayMenu)
+	tray.OnClick(showWindow)
+
+	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if quitApproved.Load() {
+			return
+		}
+		settings, err := store.GetSettings()
+		if err != nil {
+			settings = model.DefaultSettings()
+		}
+		if settings.CloseToTray {
+			e.Cancel()
+			win.Hide()
+			return
+		}
+		if connectionActive(mgr.Status().State) && settings.ConfirmQuit {
+			e.Cancel()
+			requestQuit()
+		}
 	})
 
 	if err := app.Run(); err != nil {
@@ -121,6 +206,17 @@ func main() {
 		_ = appSvc.ServiceShutdown()
 		os.Exit(1)
 	}
+}
+
+// connectionActive reports whether a session is establishing, connected or
+// tearing down. A failed or disconnected state does not block quitting.
+func connectionActive(state model.ConnectionState) bool {
+	switch state {
+	case model.StatePreparing, model.StateAuthenticating, model.StateConnecting,
+		model.StateConnected, model.StateReconnecting, model.StateDisconnecting:
+		return true
+	}
+	return false
 }
 
 func resolveDataDir() (string, error) {

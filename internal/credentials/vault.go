@@ -52,7 +52,9 @@ type Store interface {
 
 type keyringStore struct{}
 
-func (keyringStore) Set(service, user, secret string) error { return keyring.Set(service, user, secret) }
+func (keyringStore) Set(service, user, secret string) error {
+	return keyring.Set(service, user, secret)
+}
 func (keyringStore) Get(service, user string) (string, error) {
 	v, err := keyring.Get(service, user)
 	if errors.Is(err, keyring.ErrNotFound) {
@@ -61,8 +63,8 @@ func (keyringStore) Get(service, user string) (string, error) {
 	return v, err
 }
 func (keyringStore) Delete(service, user string) error { return keyring.Delete(service, user) }
-func (keyringStore) Available() bool                    { return true }
-func (keyringStore) Name() string                       { return string(ModeKeyring) }
+func (keyringStore) Available() bool                   { return true }
+func (keyringStore) Name() string                      { return string(ModeKeyring) }
 
 type memoryStore struct {
 	mu sync.RWMutex

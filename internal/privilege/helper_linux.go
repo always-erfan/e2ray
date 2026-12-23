@@ -26,20 +26,22 @@ const (
 	resolvPath   = "/etc/resolv.conf"
 	resolvBackup = "/run/e2ray/resolv.conf.bak"
 	nftTable     = "e2ray"
+	nftTable6    = "e2ray6"
 )
 
 // helperState is persisted so a crashed helper can be cleaned up safely.
 type helperState struct {
-	PID              int      `json:"pid"`
-	Name             string   `json:"name"`
-	TUNName          string   `json:"tunName"`
-	KillSwitch       bool     `json:"killSwitch"`
-	InterfaceDNS     string   `json:"interfaceDns,omitempty"`
-	DNS              []string `json:"dns,omitempty"`
-	ResolvBackupPath string   `json:"resolvBackupPath,omitempty"`
-	ResolvExisted    bool     `json:"resolvExisted"`
-	ResolvMode       uint32   `json:"resolvMode,omitempty"`
-	Resolvectl       bool     `json:"resolvectl"`
+	PID                int      `json:"pid"`
+	Name               string   `json:"name"`
+	TUNName            string   `json:"tunName"`
+	KillSwitch         bool     `json:"killSwitch"`
+	IPv6LeakProtection bool     `json:"ipv6LeakProtection,omitempty"`
+	InterfaceDNS       string   `json:"interfaceDns,omitempty"`
+	DNS                []string `json:"dns,omitempty"`
+	ResolvBackupPath   string   `json:"resolvBackupPath,omitempty"`
+	ResolvExisted      bool     `json:"resolvExisted"`
+	ResolvMode         uint32   `json:"resolvMode,omitempty"`
+	Resolvectl         bool     `json:"resolvectl"`
 }
 
 type linuxHelper struct {
@@ -133,6 +135,8 @@ func (h *linuxHelper) handle(cmd Command) error {
 		return err
 	case "killswitch":
 		return h.applyKillSwitch(cmd.ServerIPs, cmd.TUNName, cmd.DNS)
+	case "ipv6leak":
+		return h.applyIPv6Leak(cmd.TUNName, cmd.ServerIPs)
 	case "dns":
 		return h.applyDNS(cmd.TUNName, cmd.DNS)
 	case "restore":
@@ -195,10 +199,10 @@ func (h *linuxHelper) start(cmd Command) error {
 	done := h.doneProc
 	h.started = true
 	h.state = helperState{
-		PID:      c.Process.Pid,
-		Name:     cmd.Name,
-		TUNName:  cmd.TUNName,
-		DNS:      append([]string(nil), cmd.DNS...),
+		PID:     c.Process.Pid,
+		Name:    cmd.Name,
+		TUNName: cmd.TUNName,
+		DNS:     append([]string(nil), cmd.DNS...),
 	}
 	h.mu.Unlock()
 
@@ -208,11 +212,20 @@ func (h *linuxHelper) start(cmd Command) error {
 	if cmd.KillSwitch {
 		if err := h.applyKillSwitch(cmd.ServerIPs, cmd.TUNName, cmd.DNS); err != nil {
 			h.stopProcess()
+			h.cleanupNetwork()
 			_ = os.Remove(stateFile)
 			return fmt.Errorf("enable kill switch: %w", err)
 		}
 	}
-	// Report readiness only after the kill switch is active, so the UI never
+	if cmd.IPv6LeakProtection {
+		if err := h.applyIPv6Leak(cmd.TUNName, cmd.ServerIPs); err != nil {
+			h.stopProcess()
+			h.cleanupNetwork()
+			_ = os.Remove(stateFile)
+			return fmt.Errorf("enable IPv6 leak protection: %w", err)
+		}
+	}
+	// Report readiness only after firewall rules are active, so the UI never
 	// believes traffic is protected while firewall rules are still missing.
 	h.send(Message{Type: "started", Name: cmd.Name, PID: c.Process.Pid})
 	if len(cmd.DNS) > 0 && cmd.TUNName != "" {
@@ -342,16 +355,20 @@ func validateBinary(path string) (string, error) {
 		}
 		path = resolved
 	}
+	requestedBase := strings.ToLower(strings.TrimSuffix(filepath.Base(path), ".exe"))
+	if !allowedEngineName(requestedBase) {
+		return "", fmt.Errorf("refusing to run unrecognized engine binary %q", requestedBase)
+	}
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", fmt.Errorf("resolve engine binary: %w", err)
 	}
-	base := strings.ToLower(filepath.Base(real))
-	base = strings.TrimSuffix(base, ".exe")
-	switch base {
-	case "sing-box", "xray", "openvpn", "openconnect":
-	default:
+	base := strings.ToLower(strings.TrimSuffix(filepath.Base(real), ".exe"))
+	if !allowedEngineName(base) {
 		return "", fmt.Errorf("refusing to run unrecognized engine binary %q", base)
+	}
+	if base != requestedBase && !strings.HasPrefix(base, requestedBase+"-") && !strings.HasPrefix(base, requestedBase+".") {
+		return "", fmt.Errorf("engine binary %q resolves to mismatched target %q", requestedBase, base)
 	}
 	st, err := os.Stat(real)
 	if err != nil {
@@ -364,6 +381,14 @@ func validateBinary(path string) (string, error) {
 		return "", fmt.Errorf("refusing to run group- or world-writable engine binary %q", real)
 	}
 	return real, nil
+}
+
+func allowedEngineName(base string) bool {
+	switch strings.ToLower(strings.TrimSuffix(base, ".exe")) {
+	case "sing-box", "xray", "openvpn", "openconnect":
+		return true
+	}
+	return false
 }
 
 var ifaceRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`)
@@ -396,24 +421,20 @@ func nftBinary() (string, error) {
 	return "", fmt.Errorf("nftables (nft) is not installed; install nftables to use the kill switch")
 }
 
-func (h *linuxHelper) applyKillSwitch(serverIPs []string, tunName string, dns []string) error {
+func killSwitchRules(serverIPs []string, tunName string, dns []string) (string, error) {
 	if !ifaceRe.MatchString(tunName) {
-		return fmt.Errorf("invalid tunnel interface name %q", tunName)
+		return "", fmt.Errorf("invalid tunnel interface name %q", tunName)
 	}
 	ips, err := validIPs(serverIPs)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if len(ips) == 0 {
-		return fmt.Errorf("kill switch requires at least one resolved server IP")
+		return "", fmt.Errorf("kill switch requires at least one resolved server IP")
 	}
 	dnsIPs, err := validIPs(dns)
 	if err != nil {
-		return err
-	}
-	nft, err := nftBinary()
-	if err != nil {
-		return err
+		return "", err
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "table inet %s {\n", nftTable)
@@ -441,13 +462,26 @@ func (h *linuxHelper) applyKillSwitch(serverIPs []string, tunName string, dns []
 	b.WriteString("    meta l4proto udp udp sport 68 udp dport 67 accept\n")
 	b.WriteString("  }\n")
 	b.WriteString("}\n")
+	return b.String(), nil
+}
+
+func (h *linuxHelper) applyKillSwitch(serverIPs []string, tunName string, dns []string) error {
+	rules, err := killSwitchRules(serverIPs, tunName, dns)
+	if err != nil {
+		return err
+	}
+	nft, err := nftBinary()
+	if err != nil {
+		return err
+	}
 	// Remove any existing table first.
 	_ = exec.Command(nft, "delete", "table", "inet", nftTable).Run()
 	cmd := exec.Command(nft, "-f", "-")
-	cmd.Stdin = strings.NewReader(b.String())
+	cmd.Stdin = strings.NewReader(rules)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("apply kill switch: %v: %s", err, strings.TrimSpace(string(out)))
 	}
+	dnsIPs, _ := validIPs(dns)
 	h.mu.Lock()
 	h.state.KillSwitch = true
 	h.state.TUNName = tunName
@@ -455,6 +489,60 @@ func (h *linuxHelper) applyKillSwitch(serverIPs []string, tunName string, dns []
 	h.mu.Unlock()
 	h.persistState()
 	h.log("info", "kill switch enabled on interface "+tunName)
+	return nil
+}
+
+// applyIPv6Leak blocks IPv6 traffic that would bypass the tunnel interface.
+// Traffic emitted through the TUN interface is allowed; all other IPv6
+// egress is dropped, preventing leaks to the physical LAN/ISP when the tunnel
+// only carries IPv4 or fails to capture IPv6 routes.
+func ipv6LeakRules(tunName string, serverIPs []string) (string, error) {
+	if !ifaceRe.MatchString(tunName) {
+		return "", fmt.Errorf("invalid tunnel interface name %q", tunName)
+	}
+	ips, err := validIPs(serverIPs)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "table ip6 %s {\n", nftTable6)
+	b.WriteString("  chain output {\n")
+	b.WriteString("    type filter hook output priority 0; policy drop;\n")
+	b.WriteString("    oifname \"lo\" accept\n")
+	fmt.Fprintf(&b, "    oifname %q accept\n", tunName)
+	b.WriteString("    ip6 daddr fe80::/10 accept\n")
+	b.WriteString("    meta l4proto udp udp sport 546 udp dport 547 accept\n")
+	for _, ip := range ips {
+		if strings.Contains(ip, ":") {
+			fmt.Fprintf(&b, "    ip6 daddr %s accept\n", ip)
+		}
+	}
+	b.WriteString("  }\n")
+	b.WriteString("}\n")
+	return b.String(), nil
+}
+
+func (h *linuxHelper) applyIPv6Leak(tunName string, serverIPs []string) error {
+	rules, err := ipv6LeakRules(tunName, serverIPs)
+	if err != nil {
+		return err
+	}
+	nft, err := nftBinary()
+	if err != nil {
+		return err
+	}
+	_ = exec.Command(nft, "delete", "table", "ip6", nftTable6).Run()
+	cmd := exec.Command(nft, "-f", "-")
+	cmd.Stdin = strings.NewReader(rules)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("apply IPv6 leak protection: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	h.mu.Lock()
+	h.state.IPv6LeakProtection = true
+	h.state.TUNName = tunName
+	h.mu.Unlock()
+	h.persistState()
+	h.log("info", "IPv6 leak protection enabled for interface "+tunName)
 	return nil
 }
 
@@ -532,10 +620,12 @@ func (h *linuxHelper) cleanupNetwork() {
 	h.mu.Lock()
 	st := h.state
 	h.state.KillSwitch = false
+	h.state.IPv6LeakProtection = false
 	h.state.InterfaceDNS = ""
 	h.mu.Unlock()
 	if nft, err := nftBinary(); err == nil {
 		_ = exec.Command(nft, "delete", "table", "inet", nftTable).Run()
+		_ = exec.Command(nft, "delete", "table", "ip6", nftTable6).Run()
 	}
 	if st.InterfaceDNS != "" {
 		if st.Resolvectl {
@@ -564,6 +654,7 @@ func restoreResolv(backup, target string) {
 func cleanupStaleNative() {
 	if nft, err := nftBinary(); err == nil {
 		_ = exec.Command(nft, "delete", "table", "inet", nftTable).Run()
+		_ = exec.Command(nft, "delete", "table", "ip6", nftTable6).Run()
 	}
 	data, err := os.ReadFile(stateFile)
 	if err == nil {
@@ -638,5 +729,7 @@ func NeedsElevation() bool {
 	if os.Getenv("E2RAY_PRIVILEGE_DIRECT") == "1" {
 		return false
 	}
-	return os.Geteuid() != 0
+	// Always use the helper transport on Linux so firewall rules, DNS changes
+	// and cleanup state are applied even when the UI itself runs as root.
+	return true
 }

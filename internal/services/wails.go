@@ -1,6 +1,8 @@
 package services
 
 import (
+	"fmt"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -37,21 +39,38 @@ func (w *wailsBinding) DialogSaveFile(title, defaultName string) (string, error)
 	return dlg.PromptForSingleSelection()
 }
 
+func (w *wailsBinding) mainWindow() application.Window {
+	if win, ok := w.app.Window.GetByName("main"); ok {
+		return win
+	}
+	return w.app.Window.Current()
+}
+
 func (w *wailsBinding) WindowShow() {
-	if win := w.app.Window.Current(); win != nil {
+	if win := w.mainWindow(); win != nil {
 		win.Show()
 		win.Focus()
 	}
 }
 
 func (w *wailsBinding) WindowHide() {
-	if win := w.app.Window.Current(); win != nil {
+	if win := w.mainWindow(); win != nil {
 		win.Hide()
 	}
 }
 
 func (w *wailsBinding) Quit() {
 	w.app.Quit()
+}
+
+func (w *wailsBinding) SetAutostart(enabled bool) error {
+	if w.app == nil || w.app.Autostart == nil {
+		return fmt.Errorf("autostart manager is unavailable")
+	}
+	if enabled {
+		return w.app.Autostart.Enable()
+	}
+	return w.app.Autostart.Disable()
 }
 
 func newWailsBinding() appBinding {

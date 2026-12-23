@@ -121,9 +121,9 @@ type Binary struct {
 
 // Resolver discovers bundled and system engine binaries.
 type Resolver struct {
-	DataDir string
-	ExeDir  string
-	Roots   []string
+	DataDir  string
+	ExeDir   string
+	Roots    []string
 	Manifest *Manifest
 }
 

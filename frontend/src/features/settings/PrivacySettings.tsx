@@ -43,7 +43,7 @@ export function PrivacySettings({ draft, onChange }: PrivacySettingsProps) {
       </SettingRow>
       <SettingRow
         label="Custom DNS"
-        description="Comma-separated resolvers (for example 1.1.1.1, 9.9.9.9 or tls://1.1.1.1). Leave blank for automatic selection."
+        description="Comma-separated DNS server IP addresses (for example 1.1.1.1, 9.9.9.9). Leave blank for automatic selection."
         htmlFor="setting-custom-dns"
       >
         <Input

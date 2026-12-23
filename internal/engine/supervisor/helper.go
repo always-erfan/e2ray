@@ -45,17 +45,18 @@ func (p *helperProcess) Start() error {
 	}
 	p.client = client
 	cmd := privilege.Command{
-		Type:       "start",
-		ID:         p.opts.ID,
-		Name:       p.spec.Name,
-		Binary:     p.spec.Binary,
-		Args:       p.spec.Args,
-		Env:        p.spec.Env,
-		Dir:        p.spec.Dir,
-		TUNName:    p.opts.TUNName,
-		KillSwitch: p.opts.KillSwitch,
-		DNS:        p.opts.DNS,
-		ServerIPs:  p.opts.ServerIPs,
+		Type:               "start",
+		ID:                 p.opts.ID,
+		Name:               p.spec.Name,
+		Binary:             p.spec.Binary,
+		Args:               p.spec.Args,
+		Env:                p.spec.Env,
+		Dir:                p.spec.Dir,
+		TUNName:            p.opts.TUNName,
+		KillSwitch:         p.opts.KillSwitch,
+		IPv6LeakProtection: p.opts.IPv6LeakProtection,
+		DNS:                p.opts.DNS,
+		ServerIPs:          p.opts.ServerIPs,
 	}
 	if err := client.Send(cmd); err != nil {
 		client.Close()

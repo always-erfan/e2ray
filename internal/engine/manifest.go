@@ -24,11 +24,11 @@ type Manifest struct {
 
 // ManifestEntry is one engine release.
 type ManifestEntry struct {
-	Name     string                       `json:"name"`
-	Version  string                       `json:"version"`
-	License  string                       `json:"license"`
-	Homepage string                       `json:"homepage"`
-	Source   string                       `json:"source,omitempty"`
+	Name      string                      `json:"name"`
+	Version   string                      `json:"version"`
+	License   string                      `json:"license"`
+	Homepage  string                      `json:"homepage"`
+	Source    string                      `json:"source,omitempty"`
 	Artifacts map[string]ManifestArtifact `json:"artifacts"`
 }
 
