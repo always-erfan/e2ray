@@ -205,6 +205,9 @@ if [ "$GOOS" = "windows" ]; then
 fi
 
 TAGS="production"
+if [ "$GOOS" = "linux" ]; then
+    TAGS="production,gtk3"
+fi
 if [ -n "$EXTRA_TAGS" ]; then
     TAGS="${TAGS},${EXTRA_TAGS}"
 fi
