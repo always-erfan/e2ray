@@ -173,3 +173,58 @@ func TestProbeVersionNotFound(t *testing.T) {
 	}
 	_ = context.Background()
 }
+
+func TestNewResolverRepoRootsRequireGoModule(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("E2RAY_ENGINES_DIR", "")
+	dir := t.TempDir()
+	t.Chdir(dir)
+	hasRoot := func(r *Resolver, want string) bool {
+		for _, root := range r.Roots {
+			if root == want {
+				return true
+			}
+		}
+		return false
+	}
+	devRoot := filepath.Join("engines", "bin", runtime.GOOS+"-"+runtime.GOARCH)
+	r := NewResolver(t.TempDir())
+	if hasRoot(r, devRoot) || hasRoot(r, filepath.Join("engines", "bin")) {
+		t.Fatalf("repository roots added without go.mod: %v", r.Roots)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module devtest\n\ngo 1.26.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r = NewResolver(t.TempDir())
+	if !hasRoot(r, devRoot) || !hasRoot(r, filepath.Join("engines", "bin")) {
+		t.Fatalf("repository roots missing with go.mod: %v", r.Roots)
+	}
+	if err := os.MkdirAll("engines", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join("engines", "manifest.json"), []byte(`{"schema":1,"engines":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if m := LoadManifest(nil); m == nil || m.Schema != 1 {
+		t.Fatalf("repository manifest not loaded with go.mod: %+v", m)
+	}
+	if err := os.Remove(filepath.Join(dir, "go.mod")); err != nil {
+		t.Fatal(err)
+	}
+	if m := LoadManifest(nil); m != nil {
+		t.Fatalf("repository manifest loaded without go.mod: %+v", m)
+	}
+}
+
+func TestIsSystemPathBoundary(t *testing.T) {
+	for _, p := range []string{"/usr/bin/xray", "/usr/local/bin/sing-box", "/bin/sh", "/usr/sbin/openvpn"} {
+		if !isSystemPath(p) {
+			t.Errorf("system path %q not detected", p)
+		}
+	}
+	for _, p := range []string{"/usr/bin-other/xray", "/opt/e2ray/sing-box", "/usr/local/bin-evil/xray"} {
+		if isSystemPath(p) {
+			t.Errorf("non-system path %q flagged as system", p)
+		}
+	}
+}
