@@ -10,17 +10,24 @@ import (
 	"github.com/always-erfan/e2ray/internal/engine"
 )
 
-func collectLine(t *testing.T, s *Session, want string, timeout time.Duration) {
+func collectLines(t *testing.T, s *Session, timeout time.Duration, want ...string) {
 	t.Helper()
+	remaining := make(map[string]int, len(want))
+	for _, text := range want {
+		remaining[text]++
+	}
 	deadline := time.After(timeout)
-	for {
+	for len(remaining) > 0 {
 		select {
 		case line := <-s.Lines():
-			if line.Text == want {
-				return
+			if remaining[line.Text] > 0 {
+				remaining[line.Text]--
+				if remaining[line.Text] == 0 {
+					delete(remaining, line.Text)
+				}
 			}
 		case <-deadline:
-			t.Fatalf("timed out waiting for line %q", want)
+			t.Fatalf("timed out waiting for lines %q; missing %v", want, remaining)
 		}
 	}
 }
@@ -32,14 +39,17 @@ func TestSessionLifecycleCaptureAndStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer s.Stop(time.Second)
 	if !s.Alive() {
 		t.Fatal("session should be alive")
 	}
 	if names := s.ProcessNames(); len(names) != 1 || names[0] != "echo" {
 		t.Fatalf("process names = %v", names)
 	}
-	collectLine(t, s, "stdout-line", 3*time.Second)
-	collectLine(t, s, "stderr-line", 3*time.Second)
+	// stdout and stderr are read by independent goroutines, so there is no
+	// cross-stream ordering guarantee. Wait for both lines without assuming
+	// which pipe is delivered first.
+	collectLines(t, s, 3*time.Second, "stdout-line", "stderr-line")
 	select {
 	case <-s.Events():
 	default:
@@ -68,7 +78,7 @@ func TestSessionInputAndExitEvents(t *testing.T) {
 	if err := s.Input("input", "hello\n"); err != nil {
 		t.Fatal(err)
 	}
-	collectLine(t, s, "got:hello", 3*time.Second)
+	collectLines(t, s, 3*time.Second, "got:hello")
 	if err := s.Input("missing", "x\n"); err == nil {
 		t.Fatal("input to unknown process accepted")
 	}
