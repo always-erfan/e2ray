@@ -6,6 +6,9 @@
 - **Node.js 24 + npm**.
 - **Wails v3 CLI `v3.1.0`**:
   ```bash
+  # Linux: build the CLI with the GTK3/WebKit2GTK 4.1 stack.
+  go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+  # Windows:
   go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
   ```
 - **Linux build dependencies** (Ubuntu/Debian names):
